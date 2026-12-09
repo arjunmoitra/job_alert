@@ -20,9 +20,17 @@ function toNumber(s: string): number {
 function aboutExperience(text: string, start: number, end: number): boolean {
   const after = text.slice(end, end + 80);
   const before = text.slice(Math.max(0, start - 40), start);
-  if (/^\s*(ago|old)\b/i.test(after)) return false;
-  return EXPERIENCE_WORD.test(after) || EXPERIENCE_WORD.test(before);
+  if (/^\s*(ago|old|of age)\b/i.test(after)) return false;
+  // "over the next 3 years", "in the past 5 years": time spans, not requirements
+  if (/\b(next|past|last|first|within|every)\s*$/i.test(before)) return false;
+  if (EXPERIENCE_WORD.test(after) || EXPERIENCE_WORD.test(before)) return true;
+  // Requirement wording without the word "experience": "7+ years in reliability engineering",
+  // "Five or more years of Python", "3 years working with data".
+  return REQUIREMENT_FOLLOWS.test(after);
 }
+
+const REQUIREMENT_FOLLOWS =
+  /^\s*['’]?\s*(of|in|working|as|with|building|leading|developing|designing|doing|hands-on|professional|industry|relevant|related|progressive)\b/i;
 
 /**
  * Reads the years of experience a posting asks for.
@@ -62,7 +70,7 @@ export function parseExperience(text: string | undefined): Experience | null {
 }
 
 /** Bumped when the parser or the text cleaning changes, so recent postings get read again. */
-export const EXPERIENCE_PARSER_VERSION = 2;
+export const EXPERIENCE_PARSER_VERSION = 3;
 
 const NAMED: Record<string, string> = {
   nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", plus: "+",
@@ -77,9 +85,9 @@ function codePoint(n: number, fallback: string): string {
  * Turns HTML into plain text good enough for reading requirements.
  * Decodes every numeric entity: Workday writes "3+ years" as "3&#43; years".
  */
-export function htmlToText(html: string | undefined | null): string {
+export function htmlToText(html: string | undefined | null, pass = 0): string {
   if (!html) return "";
-  return html
+  const text = html
     .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
     .replace(/<br\s*\/?>|<\/(p|li|div|h\d)>/gi, "\n")
     .replace(/<[^>]+>/g, " ")
@@ -90,6 +98,8 @@ export function htmlToText(html: string | undefined | null): string {
     .replace(/[ \t]+/g, " ")
     .replace(/\s*\n\s*/g, "\n")
     .trim();
+  // Some pages (RBC) embed the posting as entity-encoded HTML, so decoding reveals more tags.
+  return pass === 0 && /<\/?[a-z][^>]*>/i.test(text) ? htmlToText(text, 1) : text;
 }
 
 /**
