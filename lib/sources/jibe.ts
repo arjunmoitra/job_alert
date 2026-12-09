@@ -33,8 +33,12 @@ export async function fetchJibe(p: Record<string, string>): Promise<RawJob[]> {
       sortBy: "posted_date",
       descending: "true",
       internal: "false",
+      // Jibe filters by language and tags KPMG's postings "en-us"; our default en-CA matches nothing.
+      lang: p.lang ?? "en-us",
     });
-    const body = await getJson<{ jobs?: JibeJob[] }>(`${p.origin}/api/jobs?${qs}`);
+    const body = await getJson<{ jobs?: JibeJob[] }>(`${p.origin}/api/jobs?${qs}`, {
+      headers: { "Accept-Language": "en-US,en;q=0.9" },
+    });
     const jobs = body.jobs ?? [];
     if (jobs.length === 0) break;
     let older = false;
