@@ -1,7 +1,10 @@
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { isAuthed, SESSION_COOKIE } from "@/lib/auth";
+import { COMPANIES } from "@/lib/companies";
+import { parseExperience } from "@/lib/experience";
 import { runAll } from "@/lib/run";
+import { fetchDescription } from "@/lib/sources/details";
 import { isRecent } from "@/lib/rules";
 import { loadState } from "@/lib/store";
 
@@ -40,6 +43,41 @@ export async function GET(request: NextRequest) {
       }
     }
     return NextResponse.json({ lastRunAt: state.lastRunAt, runs: state.runs, byCompany });
+  }
+
+  // `?inspect=<part of a title>` re-reads matching stored postings live and shows what the
+  // experience parser sees, for checking why a posting shows "Not stated".
+  const inspect = request.nextUrl.searchParams.get("inspect");
+  if (inspect) {
+    const state = await loadState();
+    const needle = inspect.toLowerCase();
+    const matches = Object.values(state.jobs)
+      .filter((j) => j.title.toLowerCase().includes(needle))
+      .slice(0, 3);
+    const report = [];
+    for (const j of matches) {
+      const c = COMPANIES.find((x) => x.id === j.companyId);
+      if (!c) continue;
+      try {
+        const d = await fetchDescription(c, j);
+        const snippets = [...d.text.matchAll(/.{0,60}\b(years?|yrs?|ans|années)\b.{0,60}/gi)]
+          .slice(0, 6)
+          .map((m) => m[0]);
+        report.push({
+          title: j.title,
+          company: j.company,
+          detailRef: j.detailRef,
+          stored: j.experience,
+          textLength: d.text.length,
+          start: d.text.slice(0, 200),
+          snippets,
+          parsedNow: parseExperience(d.text),
+        });
+      } catch (e) {
+        report.push({ title: j.title, error: String(e) });
+      }
+    }
+    return NextResponse.json({ matches: report });
   }
 
   const company = request.nextUrl.searchParams.get("company") ?? undefined;
