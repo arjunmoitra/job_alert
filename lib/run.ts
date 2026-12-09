@@ -24,8 +24,8 @@ interface FetchOutcome {
   method: "direct" | "apify" | "none";
   directError?: string;
   error?: string;
-  /** Experience read from each posting's text, by job id. null = not stated. */
-  experience?: Map<string, Experience | null>;
+  /** What reading each posting's page found, by job id. */
+  details?: Map<string, { experience: Experience | null; postedAt?: string }>;
 }
 
 function message(e: unknown) {
@@ -68,19 +68,22 @@ const jobId = (c: CompanyConfig, r: RawJob) => `${c.id}:${r.sourceId}`;
  * Reads the full text of matching postings that are recent and whose experience we don't know yet,
  * one page at a time with a pause in between. A failed read leaves the posting for the next run.
  */
-async function readExperience(o: FetchOutcome, snapshot: State, nowMs: number) {
-  const result = new Map<string, Experience | null>();
+async function readDetails(o: FetchOutcome, snapshot: State, nowMs: number) {
+  const result: NonNullable<FetchOutcome["details"]> = new Map();
   if (!o.raw) return result;
   const todo = o.raw.filter((r) => {
     if (!isCanada(r.location) || !classify(r.title)) return false;
     const existing = snapshot.jobs[jobId(o.company, r)];
-    if (existing) return existing.experience === undefined && isRecent(existing.postedAt ?? existing.firstSeenAt, nowMs);
+    if (existing) {
+      const unknown = existing.experience === undefined || !existing.postedAt;
+      return unknown && isRecent(existing.postedAt ?? existing.firstSeenAt, nowMs);
+    }
     return isRecent(r.postedAt, nowMs);
   });
   for (const r of todo.slice(0, MAX_DETAILS)) {
     try {
-      const text = await fetchDescription(o.company, r);
-      result.set(jobId(o.company, r), parseExperience(text));
+      const d = await fetchDescription(o.company, r);
+      result.set(jobId(o.company, r), { experience: parseExperience(d.text), postedAt: d.postedAt });
     } catch {
       /* leave undefined; retried on the next run */
     }
@@ -118,9 +121,11 @@ function merge(state: State, o: FetchOutcome, now: string): CompanyRun {
     const id = jobId(company, r);
     const existing = state.jobs[id];
     const { description: _description, ...fields } = r;
-    const exp = o.experience?.has(id) ? o.experience.get(id) : undefined;
+    const detail = o.details?.get(id);
+    const exp = detail?.experience;
+    fields.postedAt = r.postedAt ?? detail?.postedAt ?? existing?.postedAt;
 
-    if (!existing && !isRecent(r.postedAt, nowMs)) {
+    if (!existing && !isRecent(fields.postedAt, nowMs)) {
       tooOld++;
       continue;
     }
@@ -180,7 +185,7 @@ export async function runAll(onlyCompanyId?: string) {
   const outcomes = await Promise.all(
     companies.map(async (company) => {
       const o = await fetchCompany(company);
-      o.experience = await readExperience(o, snapshot, startMs);
+      o.details = await readDetails(o, snapshot, startMs);
       return o;
     }),
   );
