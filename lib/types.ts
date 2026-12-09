@@ -46,6 +46,8 @@ export interface Job extends Omit<RawJob, "description"> {
   closedAt?: string; // set when the posting disappears from the company's board
   /** undefined = not read yet; null = the posting doesn't state a number. */
   experience?: Experience | null;
+  /** Parser version that produced `experience`; older versions get re-read while the posting is recent. */
+  experienceParser?: number;
   /** Set when a rule hides the posting from the inbox. */
   excluded?: "experience";
 }

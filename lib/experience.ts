@@ -61,20 +61,32 @@ export function parseExperience(text: string | undefined): Experience | null {
   return found[0].exp;
 }
 
-/** Turns HTML into plain text good enough for reading requirements. */
+/** Bumped when the parser or the text cleaning changes, so recent postings get read again. */
+export const EXPERIENCE_PARSER_VERSION = 2;
+
+const NAMED: Record<string, string> = {
+  nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", plus: "+",
+  rsquo: "'", lsquo: "'", rdquo: '"', ldquo: '"', ndash: "–", mdash: "—", hellip: "…", bull: "•",
+};
+
+function codePoint(n: number, fallback: string): string {
+  return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : fallback;
+}
+
+/**
+ * Turns HTML into plain text good enough for reading requirements.
+ * Decodes every numeric entity: Workday writes "3+ years" as "3&#43; years".
+ */
 export function htmlToText(html: string | undefined | null): string {
   if (!html) return "";
   return html
     .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
     .replace(/<br\s*\/?>|<\/(p|li|div|h\d)>/gi, "\n")
     .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;|&#160;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;|&rsquo;/g, "'")
-    .replace(/&ndash;|&#8211;/g, "–")
+    .replace(/&#x([0-9a-f]{1,6});/gi, (m, h) => codePoint(parseInt(h, 16), m))
+    .replace(/&#(\d{1,7});/g, (m, n) => codePoint(Number(n), m))
+    .replace(/&(\w+);/g, (m, name: string) => NAMED[name.toLowerCase()] ?? m)
+    .replace(/\u00a0/g, " ")
     .replace(/[ \t]+/g, " ")
     .replace(/\s*\n\s*/g, "\n")
     .trim();

@@ -1,6 +1,6 @@
 import "server-only";
 import { ENABLED, type CompanyConfig } from "./companies";
-import { parseExperience } from "./experience";
+import { EXPERIENCE_PARSER_VERSION, parseExperience } from "./experience";
 import { classify, isCanada } from "./match";
 import { isRecent, MAX_YEARS } from "./rules";
 import { fetchDirect } from "./sources";
@@ -25,7 +25,7 @@ interface FetchOutcome {
   directError?: string;
   error?: string;
   /** What reading each posting's page found, by job id. */
-  details?: Map<string, { experience: Experience | null; postedAt?: string }>;
+  details?: Map<string, { experience: Experience | null | undefined; postedAt?: string }>;
 }
 
 function message(e: unknown) {
@@ -75,7 +75,10 @@ async function readDetails(o: FetchOutcome, snapshot: State, nowMs: number) {
     if (!isCanada(r.location) || !classify(r.title)) return false;
     const existing = snapshot.jobs[jobId(o.company, r)];
     if (existing) {
-      const unknown = existing.experience === undefined || !existing.postedAt;
+      const unknown =
+        existing.experience === undefined ||
+        !existing.postedAt ||
+        (existing.experience === null && existing.experienceParser !== EXPERIENCE_PARSER_VERSION);
       return unknown && isRecent(existing.postedAt ?? existing.firstSeenAt, nowMs);
     }
     return isRecent(r.postedAt, nowMs);
@@ -83,7 +86,9 @@ async function readDetails(o: FetchOutcome, snapshot: State, nowMs: number) {
   for (const r of todo.slice(0, MAX_DETAILS)) {
     try {
       const d = await fetchDescription(o.company, r);
-      result.set(jobId(o.company, r), { experience: parseExperience(d.text), postedAt: d.postedAt });
+      // An empty page means we couldn't read it, not that it states nothing: leave it for the next run.
+      const experience = d.text.trim() ? parseExperience(d.text) : undefined;
+      result.set(jobId(o.company, r), { experience, postedAt: d.postedAt });
     } catch {
       /* leave undefined; retried on the next run */
     }
@@ -146,6 +151,7 @@ function merge(state: State, o: FetchOutcome, now: string): CompanyRun {
         };
     if (exp !== undefined) {
       job.experience = exp;
+      job.experienceParser = EXPERIENCE_PARSER_VERSION;
       job.excluded = exp && exp.years > MAX_YEARS ? "experience" : undefined;
     }
     if (job.excluded) tooSenior++;
