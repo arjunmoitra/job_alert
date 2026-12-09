@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { checkNow, logout, setStatus } from "@/app/actions";
 import { GROUP_LABELS } from "@/lib/match";
@@ -36,6 +36,7 @@ const DAY = 86_400_000;
 
 /** When the company published it, or when we first saw it if the site doesn't say. */
 const postedOrFound = (j: Job) => j.postedAt ?? j.firstSeenAt;
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export default function Feed({ jobs, runs, companies, lastRunAt, now, apifyOn }: Props) {
   const router = useRouter();
@@ -48,6 +49,12 @@ export default function Feed({ jobs, runs, companies, lastRunAt, now, apifyOn }:
   const [showOverExp, setShowOverExp] = useState(false);
   const [checking, startCheck] = useTransition();
   const [notice, setNotice] = useState<string | null>(null);
+  const [firstPaint, setFirstPaint] = useState(true);
+
+  useEffect(() => {
+    const t = setTimeout(() => setFirstPaint(false), 1200);
+    return () => clearTimeout(t);
+  }, []);
 
   const nowMs = Date.parse(now);
   const statusOf = (j: Job) => overrides[j.id] ?? j.status;
@@ -91,9 +98,9 @@ export default function Feed({ jobs, runs, companies, lastRunAt, now, apifyOn }:
 
   const sections = useMemo(() => {
     const buckets: { title: string; jobs: Job[] }[] = [
-      { title: "Posted today", jobs: [] },
-      { title: "Posted yesterday", jobs: [] },
-      { title: `Posted 2–${MAX_AGE_DAYS} days ago`, jobs: [] },
+      { title: "Today", jobs: [] },
+      { title: "Yesterday", jobs: [] },
+      { title: `2–${MAX_AGE_DAYS} days ago`, jobs: [] },
     ];
     for (const j of visible) {
       const ageMs = nowMs - Date.parse(postedOrFound(j));
@@ -103,6 +110,8 @@ export default function Feed({ jobs, runs, companies, lastRunAt, now, apifyOn }:
   }, [visible, tab, nowMs]);
 
   const failed = companies.filter((c) => runs[c.id]?.status === "failed");
+  const viaApify = companies.filter((c) => runs[c.id]?.status === "fallback");
+  const direct = companies.filter((c) => runs[c.id]?.status === "ok");
   const newToday = jobs.filter((j) => inInbox(j) && nowMs - Date.parse(j.firstSeenAt) < DAY).length;
   const filtersOn = picked.length > 0 || groups.length > 0 || query !== "" || includeSenior;
 
@@ -123,8 +132,8 @@ export default function Feed({ jobs, runs, companies, lastRunAt, now, apifyOn }:
         const added = res.runs.reduce((n, r) => n + r.added, 0);
         const bad = res.runs.filter((r) => r.status === "failed").length;
         setNotice(
-          `Check finished. ${added === 0 ? "No new postings" : `${added} new posting${added === 1 ? "" : "s"}`}` +
-            (bad ? `; ${bad} compan${bad === 1 ? "y" : "ies"} couldn't be checked.` : "."),
+          `Check finished. ${added === 0 ? "No new postings" : plural(added, "new posting")}` +
+            (bad ? `; ${plural(bad, "company", "companies")} couldn't be checked.` : "."),
         );
         router.refresh();
       } catch {
@@ -133,86 +142,132 @@ export default function Feed({ jobs, runs, companies, lastRunAt, now, apifyOn }:
     });
   }
 
+  function clearFilters() {
+    setPicked([]);
+    setGroups([]);
+    setQuery("");
+    setIncludeSenior(false);
+  }
+
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
+  const sitesLine =
+    direct.length === companies.length
+      ? `All ${companies.length} career sites read directly.`
+      : [
+          direct.length && `${direct.length} read directly`,
+          viaApify.length && `${viaApify.length} through Apify`,
+          failed.length && `${failed.length} couldn't be reached`,
+        ]
+          .filter(Boolean)
+          .join(", ") + ".";
+
   return (
-    <div className="mx-auto max-w-[1080px] px-5 pb-24 sm:px-8">
-      {/* Masthead */}
-      <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 pt-10 pb-7">
-        <div>
-          <p className="text-[15px] font-semibold tracking-tight">
-            Direct <span className="font-normal text-muted">jobs from the source</span>
-          </p>
-          <h1 className="mt-4 text-[30px] leading-[1.1] font-semibold tracking-[-0.02em] sm:text-[40px]">
-            {longDate(now)}
-          </h1>
-          <p className="mt-2 text-[17px] text-muted">
-            {lastRunAt ? (
-              <>
-                {newToday === 0 ? "Nothing new" : `${newToday} new posting${newToday === 1 ? "" : "s"}`} since
-                yesterday. Last checked {whenChecked(lastRunAt, now)}.
-              </>
-            ) : (
-              "No check has run yet."
-            )}
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
+    <div className="mx-auto max-w-[1040px] px-5 pb-20 sm:px-8">
+      {/* Top bar */}
+      <div className="flex items-center justify-between pt-6">
+        <p className="flex items-center gap-2.5 text-[16px] font-semibold tracking-tight">
+          <Mark />
+          Direct
+        </p>
+        <div className="flex items-center gap-1">
           <button
             onClick={runCheck}
             disabled={checking}
-            className="rounded-lg bg-ink px-4 py-2 text-[15px] font-medium text-white transition-opacity disabled:opacity-60"
+            className="flex items-center gap-2 rounded-xl bg-ink px-4 py-2 text-[14px] font-medium text-white transition-colors hover:bg-ink/90 disabled:opacity-70"
           >
-            {checking ? `Checking ${companies.length} companies…` : "Check now"}
+            <svg viewBox="0 0 20 20" className={`size-4 ${checking ? "animate-spin" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+              <path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6M16.5 3.5v3h-3" />
+            </svg>
+            {checking ? `Checking ${companies.length} sites…` : "Check now"}
           </button>
-          <button onClick={() => logout()} className="px-2 py-2 text-[15px] text-muted hover:text-ink">
+          <button onClick={() => logout()} className="rounded-xl px-3 py-2 text-[14px] text-slate transition-colors hover:bg-paper hover:text-ink">
             Sign out
           </button>
         </div>
+      </div>
+
+      {/* Masthead */}
+      <header className="pt-12 pb-9 sm:pt-16">
+        <h1 className="condensed text-[44px] leading-[0.95] font-[540] tracking-[-0.01em] text-balance sm:text-[68px]">{longDate(now)}</h1>
+        <p className="mt-4 max-w-[60ch] text-[19px] leading-snug text-slate sm:text-[21px]">
+          {!lastRunAt ? (
+            "Nothing checked yet."
+          ) : (
+            <>
+              <span className="font-medium text-ink">
+                {counts.new === 0 ? "Nothing waiting" : `${plural(counts.new, "role")} worth a look`}
+              </span>
+              {newToday > 0 ? (
+                <>
+                  , <span className="text-sun-ink">{newToday} new since yesterday</span>.
+                </>
+              ) : (
+                "."
+              )}
+            </>
+          )}
+        </p>
+        {lastRunAt && (
+          <p className="mt-2 text-[14px] text-slate">
+            Last checked {whenChecked(lastRunAt, now)}. {sitesLine}
+          </p>
+        )}
       </header>
 
       {notice && (
-        <p role="status" className="mb-5 rounded-lg bg-paper px-4 py-3 text-[15px] ring-1 ring-rule">
+        <p role="status" className="mb-6 rounded-xl bg-paper px-4 py-3 text-[15px] ring-1 ring-line">
           {notice}
         </p>
       )}
 
-      {/* Sources: one chip per company, doubling as status light and filter */}
-      <section aria-label="Companies" className="border-y border-rule py-4">
-        <div className="flex flex-wrap gap-2">
+      {/* Companies: filter, count, and source health in one control */}
+      <section aria-label="Filter by company">
+        <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0 sm:pb-0">
           {companies.map((c) => {
             const run = runs[c.id];
             const on = picked.includes(c.id);
+            const n = inboxByCompany[c.id] ?? 0;
             return (
               <button
                 key={c.id}
                 onClick={() => setPicked((p) => toggle(p, c.id))}
                 aria-pressed={on}
                 title={describeRun(run, c.name, now)}
-                className={`flex items-center gap-2 rounded-full py-1.5 pr-3.5 pl-3 text-[14px] transition-colors ${
-                  on ? "bg-ink text-white" : "bg-paper text-ink ring-1 ring-rule hover:ring-faint"
+                className={`flex shrink-0 items-center gap-2.5 rounded-xl py-2 pr-3.5 pl-2 text-left text-[14px] transition-colors ${
+                  on ? "bg-ink text-white" : "bg-paper text-ink ring-1 ring-line hover:ring-faint"
                 }`}
               >
-                <StatusDot status={run?.status} />
-                <span className="font-medium">{c.name}</span>
-                <span className={on ? "text-white/70" : "text-faint"}>{inboxByCompany[c.id] ?? 0}</span>
+                <Monogram name={c.name} color={c.color} />
+                <span className="truncate font-medium">{c.name}</span>
+                <span className={`ml-auto pl-1 tabular-nums ${on ? "text-white/70" : n ? "text-ink" : "text-faint"}`}>{n}</span>
+                {run?.status && run.status !== "ok" && (
+                  <span
+                    aria-label={run.status === "fallback" ? "Read through Apify" : "Couldn't be checked"}
+                    className={`size-1.5 rounded-full ${run.status === "fallback" ? "bg-sun" : "bg-over"}`}
+                  />
+                )}
               </button>
             );
           })}
           {picked.length > 0 && (
-            <button onClick={() => setPicked([])} className="px-2 text-[14px] text-muted underline-offset-4 hover:underline">
+            <button onClick={() => setPicked([])} className="shrink-0 px-2 text-[14px] text-slate underline-offset-4 hover:text-ink hover:underline sm:hidden">
               Show all
             </button>
           )}
         </div>
-        <Legend />
+        {picked.length > 0 && (
+          <button onClick={() => setPicked([])} className="mt-2 hidden px-1 text-[13px] text-slate underline-offset-4 hover:text-ink hover:underline sm:block">
+            Show all companies
+          </button>
+        )}
+
         {failed.length > 0 && (
-          <div className="mt-3 rounded-lg bg-stop-soft px-4 py-3 text-[14px] leading-relaxed">
+          <div className="mt-3 rounded-xl bg-over-soft px-4 py-3 text-[14px] leading-relaxed">
             <p>
-              {joinNames(failed.map((c) => c.name))} couldn&apos;t be checked {lastRunAt ? "this time" : ""}.{" "}
+              {joinNames(failed.map((c) => c.name))} couldn&apos;t be checked{lastRunAt ? " this time" : ""}.{" "}
               {!apifyOn && "Add your Apify token in Vercel to turn on the fallback. "}
-              Until then, check {failed.length === 1 ? "its site" : "their sites"} directly, or set up the
-              site&apos;s own email alerts as a backup:
+              Until then, check {failed.length === 1 ? "its site" : "their sites"} directly:
             </p>
             <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
               {failed.map((c) => (
@@ -225,30 +280,37 @@ export default function Feed({ jobs, runs, companies, lastRunAt, now, apifyOn }:
         )}
       </section>
 
-      {/* Tabs and filters */}
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-        <nav className="-mx-1 flex gap-1 overflow-x-auto px-1" aria-label="Lists">
+      {/* Lists, search and role filters */}
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
+        <nav className="flex rounded-xl bg-paper p-1 ring-1 ring-line" aria-label="Lists">
           {TABS.map((t) => (
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
               aria-current={tab === t.id ? "page" : undefined}
-              className={`rounded-lg px-3 py-1.5 text-[15px] whitespace-nowrap ${
-                tab === t.id ? "bg-paper font-semibold ring-1 ring-rule" : "text-muted hover:text-ink"
+              className={`rounded-lg px-3 py-1.5 text-[14px] whitespace-nowrap transition-colors sm:px-3.5 ${
+                tab === t.id ? "bg-dawn font-semibold text-ink" : "text-slate hover:text-ink"
               }`}
             >
-              {t.label} <span className="ml-0.5 text-faint">{counts[t.id]}</span>
+              {t.label}
+              <span className={`ml-1.5 tabular-nums ${tab === t.id ? "text-slate" : "text-faint"}`}>{counts[t.id]}</span>
             </button>
           ))}
         </nav>
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search titles, companies, cities"
-          aria-label="Search postings"
-          className="w-full rounded-lg bg-paper px-3.5 py-2 text-[15px] ring-1 ring-rule outline-none placeholder:text-faint focus:ring-go sm:w-72"
-        />
+        <label className="relative w-full sm:w-72">
+          <span className="sr-only">Search postings</span>
+          <svg viewBox="0 0 20 20" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+            <circle cx="9" cy="9" r="5.5" />
+            <path d="m13.2 13.2 3.3 3.3" />
+          </svg>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search titles, companies, cities"
+            className="w-full rounded-xl bg-paper py-2.5 pr-3 pl-9 text-[14px] ring-1 ring-line outline-none placeholder:text-faint focus:ring-2 focus:ring-ink focus-visible:outline-none"
+          />
+        </label>
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -259,8 +321,8 @@ export default function Feed({ jobs, runs, companies, lastRunAt, now, apifyOn }:
               key={g}
               onClick={() => setGroups((x) => toggle(x, g))}
               aria-pressed={on}
-              className={`rounded-md px-2.5 py-1 text-[14px] ${
-                on ? "bg-go-soft font-medium text-go ring-1 ring-go/30" : "text-muted ring-1 ring-rule hover:text-ink"
+              className={`rounded-full px-3 py-1 text-[13px] transition-colors ${
+                on ? "bg-ink text-white" : "text-slate ring-1 ring-line hover:text-ink hover:ring-faint"
               }`}
             >
               {GROUP_LABELS[g]}
@@ -268,12 +330,12 @@ export default function Feed({ jobs, runs, companies, lastRunAt, now, apifyOn }:
           );
         })}
         {tab === "new" && (
-          <label className="ml-1 flex cursor-pointer items-center gap-2 text-[14px] text-muted select-none">
+          <label className="ml-1 flex cursor-pointer items-center gap-2 text-[13px] text-slate select-none">
             <input
               type="checkbox"
               checked={includeSenior}
               onChange={(e) => setIncludeSenior(e.target.checked)}
-              className="size-4 accent-[var(--color-go)]"
+              className="size-4 rounded accent-[var(--color-ink)]"
             />
             Include senior titles
           </label>
@@ -281,13 +343,13 @@ export default function Feed({ jobs, runs, companies, lastRunAt, now, apifyOn }:
       </div>
 
       {tab === "new" && lastRunAt && (
-        <p className="mt-4 text-[14px] text-muted">
-          Showing roles posted in the last {MAX_AGE_DAYS} days that ask for {MAX_YEARS} years of experience or less.
+        <p className="mt-5 text-[14px] leading-relaxed text-slate">
+          Roles posted in the last {MAX_AGE_DAYS} days that ask for {MAX_YEARS} years of experience or less.
           {overExp > 0 && (
             <>
               {" "}
-              {overExp} {overExp === 1 ? "role asks" : "roles ask"} for more.{" "}
-              <button onClick={() => setShowOverExp((v) => !v)} className="font-medium text-ink underline underline-offset-4">
+              {overExp} more ask for longer.{" "}
+              <button onClick={() => setShowOverExp((v) => !v)} className="font-medium text-ink underline decoration-line underline-offset-4 hover:decoration-ink">
                 {showOverExp ? "Hide them" : "Show them"}
               </button>
             </>
@@ -296,7 +358,7 @@ export default function Feed({ jobs, runs, companies, lastRunAt, now, apifyOn }:
       )}
 
       {/* The list */}
-      <main className="mt-5">
+      <main className="mt-6">
         {!lastRunAt ? (
           <Empty
             title="No postings yet"
@@ -305,39 +367,33 @@ export default function Feed({ jobs, runs, companies, lastRunAt, now, apifyOn }:
           />
         ) : visible.length === 0 ? (
           filtersOn ? (
-            <Empty
-              title="Nothing matches these filters"
-              body="Try a different company or role, or include senior titles."
-              action={{
-                label: "Clear filters",
-                onClick: () => {
-                  setPicked([]);
-                  setGroups([]);
-                  setQuery("");
-                  setIncludeSenior(false);
-                },
-              }}
-            />
+            <Empty title="Nothing matches these filters" body="Try another company or role, or include senior titles." action={{ label: "Clear filters", onClick: clearFilters }} />
           ) : (
             <Empty title={EMPTY[tab].title} body={EMPTY[tab].body} />
           )
         ) : (
-          sections.map((s) => (
-            <section key={s.title || "all"} className="mb-8">
-              {s.title && <h2 className="mb-1 text-[15px] font-semibold text-muted">{s.title}</h2>}
-              <ul className="divide-y divide-rule rounded-xl bg-paper ring-1 ring-rule">
-                <li aria-hidden className="flex gap-4 py-2 pr-4 pl-6 text-[12px] font-medium text-faint sm:gap-6">
-                  <span className="w-14 shrink-0 sm:w-16">Experience</span>
+          sections.map((s, si) => (
+            <section key={s.title || "all"} className="mb-10">
+              {s.title && (
+                <div className="mb-3 flex items-baseline gap-2 px-1">
+                  <h2 className="text-[16px] font-semibold">{s.title}</h2>
+                  <span className="text-[14px] text-slate tabular-nums">{plural(s.jobs.length, "role")}</span>
+                </div>
+              )}
+              <ul className="overflow-hidden rounded-2xl bg-paper ring-1 ring-line">
+                <li aria-hidden className={`hidden grid-cols-[76px_1fr] gap-x-5 border-b border-line px-5 py-2.5 text-[12px] text-slate ${si === 0 ? "sm:grid" : ""}`}>
+                  <span>Experience</span>
                   <span>Role</span>
                 </li>
-                {s.jobs.map((j) => (
+                {s.jobs.map((j, i) => (
                   <JobRow
                     key={j.id}
                     job={j}
-                    color={byId[j.companyId]?.color ?? "#66707d"}
+                    color={byId[j.companyId]?.color ?? "#5e6b7a"}
                     status={statusOf(j)}
                     now={now}
                     onMove={(st) => move(j, st)}
+                    settle={firstPaint && si === 0 ? i : undefined}
                   />
                 ))}
               </ul>
@@ -345,13 +401,18 @@ export default function Feed({ jobs, runs, companies, lastRunAt, now, apifyOn }:
           ))
         )}
       </main>
+
+      <footer className="mt-4 border-t border-line pt-6 text-[13px] leading-relaxed text-slate">
+        Direct reads {companies.length} company career sites every morning at about 7 AM Toronto time. Postings come
+        straight from each employer, before they reach the big job boards.
+      </footer>
     </div>
   );
 }
 
 const EMPTY: Record<Tab, { title: string; body: string }> = {
   new: { title: "You're all caught up", body: "New postings land here after each morning check." },
-  saved: { title: "Nothing saved", body: "Save postings from your inbox to come back to them." },
+  saved: { title: "Nothing saved yet", body: "Save a posting from your inbox to come back to it later." },
   applied: { title: "No applications tracked", body: "Mark a posting as applied and it moves here." },
   hidden: { title: "Nothing hidden", body: "Postings you hide move here, in case you change your mind." },
 };
@@ -362,48 +423,52 @@ function JobRow({
   status,
   now,
   onMove,
+  settle,
 }: {
   job: Job;
   color: string;
   status: JobStatus;
   now: string;
   onMove: (s: JobStatus) => void;
+  settle?: number;
 }) {
   const fresh = Date.parse(now) - Date.parse(job.firstSeenAt) < DAY;
   return (
-    <li className="relative flex flex-col gap-3 py-4 pr-4 pl-6 sm:flex-row sm:items-center sm:gap-6">
-      <span aria-hidden className="absolute top-4 bottom-4 left-0 w-[3px] rounded-r" style={{ background: color }} />
-      <div className="flex min-w-0 flex-1 gap-4 sm:gap-6">
-        <ExperienceCell exp={job.experience} />
-        <div className="min-w-0 flex-1">
-          <p className="flex items-baseline gap-2">
-            {fresh && status === "new" && (
-              <span className="size-2 shrink-0 translate-y-[-1px] rounded-full bg-go" aria-label="New" />
-            )}
-            <a
-              href={job.url}
-              target="_blank"
-              rel="noopener"
-              className="text-[17px] leading-snug font-semibold hover:underline hover:underline-offset-4"
-            >
-              {job.title}
-            </a>
-            {job.level === "entry" && (
-              <span className="shrink-0 rounded bg-go-soft px-1.5 py-0.5 text-[12px] font-medium text-go">Entry level</span>
-            )}
-          </p>
-          <p className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-[14px] text-muted">
-            <span className="font-medium" style={{ color }}>
-              {job.company}
+    <li
+      className={`group grid grid-cols-[60px_1fr] gap-x-4 gap-y-3 border-b border-line px-4 py-5 transition-colors last:border-b-0 hover:bg-hover sm:grid-cols-[76px_1fr_auto] sm:items-center sm:gap-x-5 sm:px-5 ${
+        settle !== undefined ? "settle" : ""
+      }`}
+      style={settle !== undefined ? { animationDelay: `${settle * 45}ms` } : undefined}
+    >
+      <YearsCell exp={job.experience} />
+
+      <div className="min-w-0">
+        <p className="text-[17px] leading-snug font-semibold tracking-[-0.005em]">
+          {fresh && status === "new" && (
+            <span className="mr-2 inline-block size-2 -translate-y-[2px] rounded-full bg-sun" aria-label="New since yesterday" title="New since yesterday" />
+          )}
+          <a href={job.url} target="_blank" rel="noopener" className="decoration-line underline-offset-4 hover:underline">
+            {job.title}
+          </a>
+          {job.level === "entry" && (
+            <span className="ml-2 inline-block -translate-y-[1px] rounded-md bg-fit-soft px-1.5 py-0.5 align-middle text-[12px] leading-none font-medium text-fit">
+              Entry level
             </span>
-            {job.location && <span className="max-w-[46ch] truncate">{job.location}</span>}
-            <span>{job.postedAt ? `Posted ${age(job.postedAt, now)}` : `Found ${age(job.firstSeenAt, now)}`}</span>
-            {job.source === "apify" && <span className="text-faint">via Apify</span>}
-            {job.closedAt && <span className="text-stop">No longer listed</span>}
-          </p>
-        </div>
+          )}
+        </p>
+        <p className="mt-2 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[14px] text-slate">
+          <span className="flex items-center gap-1.5 font-medium text-ink">
+            <Monogram name={job.company} color={color} small />
+            {job.company}
+          </span>
+          {job.location && <span className="max-w-[40ch] truncate">{job.location}</span>}
+          <span>{job.postedAt ? `Posted ${age(job.postedAt, now)}` : `Found ${age(job.firstSeenAt, now)}`}</span>
+          {job.source === "apify" && <span className="text-faint">via Apify</span>}
+          {job.closedAt && <span className="text-over">No longer listed</span>}
+        </p>
       </div>
-      <div className="flex shrink-0 items-center gap-1">
+
+      <div className="col-start-2 flex items-center gap-1 sm:col-start-auto">
         {status === "new" ? (
           <>
             <IconButton label="Save" onClick={() => onMove("saved")} icon="save" />
@@ -413,7 +478,7 @@ function JobRow({
         ) : (
           <>
             {status === "saved" && <IconButton label="Mark as applied" onClick={() => onMove("applied")} icon="check" />}
-            <button onClick={() => onMove("new")} className="rounded-md px-2.5 py-1.5 text-[14px] text-muted hover:bg-mist hover:text-ink">
+            <button onClick={() => onMove("new")} className="rounded-lg px-2.5 py-2 text-[14px] text-slate transition-colors hover:bg-dawn hover:text-ink">
               Move to inbox
             </button>
           </>
@@ -422,7 +487,7 @@ function JobRow({
           href={job.url}
           target="_blank"
           rel="noopener"
-          className="ml-auto rounded-lg px-3.5 py-1.5 text-[14px] font-medium whitespace-nowrap text-go ring-1 ring-go/35 transition-colors hover:bg-go hover:text-white sm:ml-2"
+          className="ml-auto rounded-xl px-3.5 py-2 text-[14px] font-medium whitespace-nowrap text-ink ring-1 ring-line transition-colors hover:bg-ink hover:text-white hover:ring-ink sm:ml-2"
         >
           Apply on site
         </a>
@@ -434,32 +499,51 @@ function JobRow({
 const fmtYears = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 /** Years the posting asks for: the average of a range, with the range as written underneath. */
-function ExperienceCell({ exp }: { exp?: Experience | null }) {
-  if (exp === undefined) {
+function YearsCell({ exp }: { exp?: Experience | null }) {
+  if (exp === undefined || exp === null) {
+    const unread = exp === undefined;
     return (
-      <div className="w-14 shrink-0 pt-0.5 sm:w-16" title="The posting hasn't been read yet">
-        <p className="text-[17px] leading-snug font-semibold text-faint">—</p>
-      </div>
-    );
-  }
-  if (exp === null) {
-    return (
-      <div className="w-14 shrink-0 pt-0.5 sm:w-16" title="The posting doesn't state years of experience">
-        <p className="text-[17px] leading-snug font-semibold text-faint">—</p>
-        <p className="mt-1 text-[12px] text-faint">Not stated</p>
+      <div title={unread ? "The posting hasn't been read yet" : "The posting doesn't state years of experience"}>
+        <p className="condensed text-[34px] leading-none font-[600] text-faint/70">–</p>
+        <p className="mt-1.5 text-[12px] leading-tight text-slate">{unread ? "Not read yet" : "Not stated"}</p>
       </div>
     );
   }
   const over = exp.years > MAX_YEARS;
   return (
-    <div className="w-14 shrink-0 pt-0.5 sm:w-16" title={`Posting says “${exp.text}”`}>
-      <p className={`text-[17px] leading-snug font-semibold tabular-nums ${over ? "text-stop" : ""}`}>
-        {fmtYears(exp.years)} <span className="text-[13px] font-medium text-muted">yrs</span>
+    <div title={`Posting says “${exp.text}”`}>
+      <p className={`condensed flex items-baseline gap-1 leading-none ${over ? "text-over" : "text-ink"}`}>
+        <span className="text-[34px] font-[640]">{fmtYears(exp.years)}</span>
+        <span className="text-[14px] font-medium text-slate" style={{ fontStretch: "100%" }}>
+          yrs
+        </span>
       </p>
-      <p className="mt-1 text-[12px] text-faint tabular-nums">
+      <p className="mt-1.5 text-[12px] leading-tight text-slate tabular-nums">
         {exp.max !== null ? `${fmtYears(exp.min)}–${fmtYears(exp.max)} listed` : `${fmtYears(exp.min)}+ listed`}
       </p>
     </div>
+  );
+}
+
+function Monogram({ name, color, small }: { name: string; color: string; small?: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={`grid shrink-0 place-items-center font-semibold text-white ${small ? "size-4 rounded-[5px] text-[10px]" : "size-6 rounded-lg text-[12px]"}`}
+      style={{ background: color }}
+    >
+      {name.charAt(0)}
+    </span>
+  );
+}
+
+function Mark() {
+  return (
+    <svg viewBox="0 0 32 32" className="size-7" aria-hidden>
+      <rect width="32" height="32" rx="9" fill="#15202b" />
+      <path d="M10 9h5.5a7 7 0 0 1 0 14H10z" fill="none" stroke="#fff" strokeWidth="2.8" />
+      <circle cx="23" cy="10" r="2.8" fill="#f0a92e" />
+    </svg>
   );
 }
 
@@ -467,14 +551,14 @@ function IconButton({ label, onClick, icon }: { label: string; onClick: () => vo
   const paths = {
     save: <path d="M6 3.5h8a1 1 0 0 1 1 1V17l-5-3.2L5 17V4.5a1 1 0 0 1 1-1Z" />,
     check: <path d="m4.5 10.5 3.5 3.5 7.5-8" />,
-    hide: <path d="M5 5l10 10M15 5 5 15" />,
+    hide: <path d="M5.5 5.5l9 9M14.5 5.5l-9 9" />,
   };
   return (
     <button
       onClick={onClick}
       title={label}
       aria-label={label}
-      className="grid size-9 place-items-center rounded-md text-muted hover:bg-mist hover:text-ink"
+      className="grid size-9 place-items-center rounded-lg text-slate transition-colors hover:bg-dawn hover:text-ink"
     >
       <svg viewBox="0 0 20 20" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
         {paths[icon]}
@@ -483,35 +567,13 @@ function IconButton({ label, onClick, icon }: { label: string; onClick: () => vo
   );
 }
 
-function StatusDot({ status }: { status?: CompanyRun["status"] }) {
-  const color =
-    status === "ok" ? "bg-go" : status === "fallback" ? "bg-warn" : status === "failed" ? "bg-stop" : "bg-faint";
-  return <span aria-hidden className={`size-2 rounded-full ${color}`} />;
-}
-
-function Legend() {
-  return (
-    <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-muted">
-      <span className="flex items-center gap-1.5">
-        <StatusDot status="ok" /> Checked on the company&apos;s site
-      </span>
-      <span className="flex items-center gap-1.5">
-        <StatusDot status="fallback" /> Checked through Apify
-      </span>
-      <span className="flex items-center gap-1.5">
-        <StatusDot status="failed" /> Couldn&apos;t check
-      </span>
-    </p>
-  );
-}
-
 function Empty({ title, body, action }: { title: string; body: string; action?: { label: string; onClick: () => void } }) {
   return (
-    <div className="rounded-xl bg-paper px-6 py-14 text-center ring-1 ring-rule">
-      <p className="text-[19px] font-semibold">{title}</p>
-      <p className="mx-auto mt-1.5 max-w-md text-muted">{body}</p>
+    <div className="rounded-2xl bg-paper px-6 py-16 text-center ring-1 ring-line">
+      <p className="text-[20px] font-semibold">{title}</p>
+      <p className="mx-auto mt-1.5 max-w-md text-slate">{body}</p>
       {action && (
-        <button onClick={action.onClick} className="mt-5 rounded-lg bg-ink px-4 py-2 text-[15px] font-medium text-white">
+        <button onClick={action.onClick} className="mt-6 rounded-xl bg-ink px-4 py-2 text-[14px] font-medium text-white hover:bg-ink/90">
           {action.label}
         </button>
       )}
@@ -523,8 +585,8 @@ function describeRun(run: CompanyRun | undefined, name: string, now: string) {
   if (!run) return `${name} hasn't been checked yet.`;
   const when = whenChecked(run.at, now);
   const hidden = run.tooSenior ? `, ${run.tooSenior} hidden for experience` : "";
-  if (run.status === "ok") return `Checked on ${name}'s site ${when}: ${run.matched} matching roles, ${run.added} new${hidden}.`;
+  if (run.status === "ok") return `Read directly from ${name}'s site ${when}: ${run.matched} matching roles, ${run.added} new${hidden}.`;
   if (run.status === "fallback")
-    return `Checked through Apify ${when} (${run.directError ?? "direct feed unavailable"}): ${run.matched} matching roles, ${run.added} new${hidden}.`;
+    return `Read through Apify ${when} (${run.directError ?? "direct feed unavailable"}): ${run.matched} matching roles, ${run.added} new${hidden}.`;
   return `Couldn't check ${name} ${when}. ${run.error ?? run.directError ?? ""}`.trim();
 }

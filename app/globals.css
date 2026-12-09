@@ -1,33 +1,57 @@
 @import "tailwindcss";
 
+/*
+ * "First light": a cool morning canvas, deep ink, and one warm accent (sunrise amber)
+ * reserved for what's new since yesterday. Green means a role fits, red means it asks for too much.
+ */
 @theme {
-  --font-sans: var(--font-schibsted), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  --color-mist: #f3f5f7;
+  --color-dawn: #f3f5f8;
   --color-paper: #ffffff;
-  --color-ink: #1b2430;
-  --color-muted: #66707d;
-  --color-faint: #98a1ad;
-  --color-rule: #dde2e8;
-  --color-go: #0f766e;
-  --color-go-soft: #e6f2f1;
-  --color-warn: #b45309;
-  --color-warn-soft: #fdf3e7;
-  --color-stop: #b42318;
-  --color-stop-soft: #fcecea;
+  --color-ink: #15202b;
+  --color-slate: #5e6b7a;
+  --color-faint: #97a2af;
+  --color-line: #e2e6ec;
+  --color-hover: #f8f9fb;
+  --color-sun: #f0a92e;
+  --color-sun-ink: #8a5300;
+  --color-sun-soft: #fdf3e1;
+  --color-fit: #13795b;
+  --color-fit-soft: #e5f3ee;
+  --color-over: #c0392b;
+  --color-over-soft: #fbecea;
 }
 
 html {
-  background: var(--color-mist);
+  background: var(--color-dawn);
   color: var(--color-ink);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  font-optical-sizing: auto;
+}
+
+/* Condensed display cut of the same family: the date headline and the years column. */
+.condensed {
+  font-stretch: 75%;
+  font-variant-numeric: tabular-nums;
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-go);
+  outline: 2px solid var(--color-ink);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: 6px;
+}
+
+/* The one orchestrated moment: today's rows settle in on first load. */
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.settle {
+  animation: settle 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

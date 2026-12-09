@@ -7,10 +7,15 @@ export default function LoginPage() {
   const [state, action, pending] = useActionState(login, undefined);
   return (
     <main className="grid min-h-dvh place-items-center px-6">
-      <form action={action} className="w-full max-w-sm">
-        <h1 className="text-[28px] font-semibold tracking-tight">Direct</h1>
-        <p className="mt-1 text-muted">Jobs from the source. Enter your password to continue.</p>
-        <label htmlFor="password" className="mt-8 block text-sm font-medium">
+      <form action={action} className="w-full max-w-[380px]">
+        <svg viewBox="0 0 32 32" className="size-10" aria-hidden>
+          <rect width="32" height="32" rx="9" fill="#15202b" />
+          <path d="M10 9h5.5a7 7 0 0 1 0 14H10z" fill="none" stroke="#fff" strokeWidth="2.8" />
+          <circle cx="23" cy="10" r="2.8" fill="#f0a92e" />
+        </svg>
+        <h1 className="condensed mt-8 text-[52px] leading-[0.95] font-[560]">Direct</h1>
+        <p className="mt-3 text-[17px] text-slate">New roles from company career sites, every morning. Enter your password to continue.</p>
+        <label htmlFor="password" className="mt-9 block text-[14px] font-medium">
           Password
         </label>
         <input
@@ -20,12 +25,12 @@ export default function LoginPage() {
           autoFocus
           required
           autoComplete="current-password"
-          className="mt-2 w-full rounded-lg border border-rule bg-paper px-3.5 py-2.5 outline-none focus:border-go"
+          className="mt-2 w-full rounded-xl bg-paper px-4 py-3 ring-1 ring-line outline-none focus:ring-2 focus:ring-ink focus-visible:outline-none"
         />
-        {state?.error && <p className="mt-2 text-sm text-stop">{state.error}</p>}
+        {state?.error && <p className="mt-2 text-[14px] text-over">{state.error}</p>}
         <button
           disabled={pending}
-          className="mt-4 w-full rounded-lg bg-ink px-4 py-2.5 font-medium text-white transition-opacity disabled:opacity-60"
+          className="mt-4 w-full rounded-xl bg-ink px-4 py-3 font-medium text-white transition-colors hover:bg-ink/90 disabled:opacity-70"
         >
           {pending ? "Signing in…" : "Sign in"}
         </button>
