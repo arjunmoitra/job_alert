@@ -18,10 +18,26 @@ export interface PostingDetail {
   postedAt?: string;
 }
 
-/** Job pages on SuccessFactors sites show "Date: Sep 14, 2025" or "Date: 27 Jun 2026". */
+const FRENCH_MONTHS: Record<string, string> = {
+  janv: "Jan", janvier: "Jan", févr: "Feb", fevr: "Feb", février: "Feb", mars: "Mar", avr: "Apr", avril: "Apr",
+  mai: "May", juin: "Jun", juil: "Jul", juillet: "Jul", août: "Aug", aout: "Aug", sept: "Sep", septembre: "Sep",
+  oct: "Oct", octobre: "Oct", nov: "Nov", novembre: "Nov", déc: "Dec", dec: "Dec", décembre: "Dec",
+};
+
+/**
+ * Job pages on SuccessFactors sites show "Date: Sep 14, 2025", "Date: 27 Jun 2026",
+ * or on French postings "Date : 9 déc. 2026".
+ */
 function dateFromText(text: string): string | undefined {
-  const m = text.match(/\bDate:\s*(\d{1,2} [A-Z][a-z]{2,8} \d{4}|[A-Z][a-z]{2,8} \d{1,2}, \d{4})/);
-  return toIso(m?.[1]);
+  const m = text.match(
+    /\bDate\s*:\s*(\d{1,2}\s+[A-Za-zÀ-ÿ]{3,9}\.?\s+\d{4}|[A-Z][a-z]{2,8} \d{1,2}, \d{4})/,
+  );
+  if (!m) return undefined;
+  const normalized = m[1].replace(/([A-Za-zÀ-ÿ]{3,9})\.?/, (word) => {
+    const key = word.replace(".", "").toLowerCase();
+    return FRENCH_MONTHS[key] ?? word.replace(".", "");
+  });
+  return toIso(normalized);
 }
 
 /**
