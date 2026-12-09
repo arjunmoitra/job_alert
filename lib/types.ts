@@ -4,6 +4,7 @@ export type Platform =
   | "ashby"
   | "oracle"
   | "workday"
+  | "bnpgroup"
   | "apify";
 
 export type RoleGroup = "ds-ml" | "quant-risk" | "data-eng" | "swe";

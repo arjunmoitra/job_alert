@@ -40,6 +40,12 @@ function dateFromText(text: string): string | undefined {
   return toIso(normalized);
 }
 
+/** BNP Paribas job pages show "Last update 17.06.2026" (French: "Dernière mise à jour 17.06.2026"). */
+function lastUpdateFromText(text: string): string | undefined {
+  const m = text.match(/(?:Last update|Derni[eè]re mise [àa] jour)\s*:?\s*(\d{2})\.(\d{2})\.(\d{4})/i);
+  return m ? `${m[3]}-${m[2]}-${m[1]}T12:00:00.000Z` : undefined;
+}
+
 /**
  * Full text of one posting, read from the same place the company's job page gets it.
  * Only called for new, recent postings that matched, so it's a handful of requests per company per day.
@@ -66,6 +72,10 @@ export async function fetchDescription(c: CompanyConfig, job: RawJob): Promise<P
           .map(htmlToText)
           .join("\n"),
       };
+    }
+    case "bnpgroup": {
+      const text = pageText(await getText(job.url));
+      return { text, postedAt: lastUpdateFromText(text) };
     }
     case "phenom":
     case "successfactors": {
