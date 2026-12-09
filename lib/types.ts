@@ -5,6 +5,7 @@ export type Platform =
   | "oracle"
   | "workday"
   | "rss"
+  | "jibe"
   | "apify";
 
 export type RoleGroup = "ds-ml" | "quant-risk" | "data-eng" | "swe";

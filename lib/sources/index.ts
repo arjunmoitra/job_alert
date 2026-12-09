@@ -2,6 +2,7 @@ import type { CompanyConfig } from "../companies";
 import type { RawJob } from "../types";
 import { fetchAshby } from "./ashby";
 import { fetchOracle } from "./oracle";
+import { fetchJibe } from "./jibe";
 import { fetchPhenom } from "./phenom";
 import { fetchRss } from "./rss";
 import { fetchSuccessFactors } from "./successfactors";
@@ -20,6 +21,8 @@ export async function fetchDirect(c: CompanyConfig): Promise<RawJob[]> {
       return fetchOracle(c.params);
     case "workday":
       return fetchWorkday(c.params);
+    case "jibe":
+      return fetchJibe(c.params);
     case "rss":
       return fetchRss(c.params);
     case "apify":

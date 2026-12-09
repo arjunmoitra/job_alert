@@ -24,7 +24,11 @@ const cases: [string, number | null][] = [
   ["<li>2 &ndash; 4 years of relevant experience</li>", 3],
   ["<li>Minimum of 3&nbsp;years&#39; experience</li>", 3],
   ["&lt;p&gt;&lt;b&gt;Must-have&lt;/b&gt;&lt;/p&gt;&lt;ul&gt;&lt;li&gt;7+ years in reliability engineering&lt;/li&gt;", 7],
+  // Glued list items (KPMG's feed drops the spaces between bullets)
+  ["Post-secondary degree required3-5 years of experience in audit", 4],
   // Not requirements
+  ["Someone years ago said often", null],
+  ["Version 12.5 years later", null],
   ["Founded 150 years ago, we are proud", null],
   ["Over the next 3 years in this role you will grow the team", null],
   ["We have served clients for 5 years", null],

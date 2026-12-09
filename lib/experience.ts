@@ -5,10 +5,12 @@ const WORDS: Record<string, number> = {
   un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, sept: 7, huit: 8, neuf: 9, dix: 10,
 };
 
-const N = String.raw`(\d{1,2}(?:[.,]5)?|one|two|three|four|five|six|seven|eight|nine|ten|une?|deux|trois|quatre|cinq|sept|huit|neuf|dix)`;
+// Digits may follow letters when a site glues list items together ("required3-5 years");
+// spelled-out numbers need a word boundary so "often" or "someone" never count.
+const N = String.raw`((?<![\d.,])\d{1,2}(?:[.,]5)?|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|une?|deux|trois|quatre|cinq|sept|huit|neuf|dix)\b)`;
 const UNIT = String.raw`(?:years?|yrs?|ans|ann[ée]es)`;
-const RANGE = new RegExp(String.raw`\b${N}\s*(?:-|–|—|to|à)\s*${N}\s*\+?\s*${UNIT}`, "gi");
-const SINGLE = new RegExp(String.raw`\b${N}\s*\+?\s*(?:or more\s+|plus\s+|\(\d+\)\s*)?${UNIT}`, "gi");
+const RANGE = new RegExp(String.raw`${N}\s*(?:-|–|—|to|à)\s*${N}\s*\+?\s*${UNIT}`, "gi");
+const SINGLE = new RegExp(String.raw`${N}\s*\+?\s*(?:or more\s+|plus\s+|\(\d+\)\s*)?${UNIT}`, "gi");
 const EXPERIENCE_WORD = /exp[ée]rien/i;
 
 function toNumber(s: string): number {
@@ -70,7 +72,7 @@ export function parseExperience(text: string | undefined): Experience | null {
 }
 
 /** Bumped when the parser or the text cleaning changes, so recent postings get read again. */
-export const EXPERIENCE_PARSER_VERSION = 3;
+export const EXPERIENCE_PARSER_VERSION = 4;
 
 const NAMED: Record<string, string> = {
   nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", plus: "+",
