@@ -6,9 +6,13 @@ export type Platform =
   | "workday"
   | "rss"
   | "jibe"
+  | "amazon"
+  | "eightfold"
+  | "ultipro"
+  | "avature"
   | "apify";
 
-export type RoleGroup = "ds-ml" | "quant-risk" | "data-eng" | "swe";
+export type RoleGroup = "ds-ml" | "quant-risk" | "data-eng" | "analyst" | "swe";
 export type Level = "entry" | "mid" | "senior";
 export type JobStatus = "new" | "saved" | "applied" | "hidden";
 

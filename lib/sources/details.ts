@@ -40,6 +40,12 @@ function dateFromText(text: string): string | undefined {
   return toIso(normalized);
 }
 
+/** Avature job pages (National Bank) show "Posting date 26-Feb-2026". */
+function postingDateFromText(text: string): string | undefined {
+  const m = text.match(/Posting date\s*:?\s*(\d{1,2})-([A-Za-z]{3})-(\d{4})/i);
+  return m ? toIso(`${m[1]} ${m[2]} ${m[3]}`) : undefined;
+}
+
 /**
  * Full text of one posting, read from the same place the company's job page gets it.
  * Only called for new, recent postings that matched, so it's a handful of requests per company per day.
@@ -66,6 +72,28 @@ export async function fetchDescription(c: CompanyConfig, job: RawJob): Promise<P
           .map(htmlToText)
           .join("\n"),
       };
+    }
+    case "eightfold": {
+      const data = await getJson<{ data?: { jobDescription?: string } }>(
+        `${p.origin}/api/pcsx/position_details?position_id=${job.detailRef ?? job.sourceId}&domain=${p.domain}&hl=en`,
+      );
+      return { text: htmlToText(data.data?.jobDescription) };
+    }
+    case "ultipro": {
+      // The page embeds the posting as JSON: "Description":"\u003cp\u003e..."
+      const html = await getText(job.url);
+      const m = html.match(/"Description"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+      let text = "";
+      try {
+        text = m ? htmlToText(JSON.parse(`"${m[1]}"`)) : "";
+      } catch {
+        text = "";
+      }
+      return { text: text || pageText(html) };
+    }
+    case "avature": {
+      const text = pageText(await getText(job.url));
+      return { text, postedAt: postingDateFromText(text) };
     }
     case "phenom":
     case "successfactors": {

@@ -33,12 +33,14 @@ export async function fetchSuccessFactors(p: Record<string, string>): Promise<Ra
       const href = link[1];
       const id = (href.match(/\/(\d+)\/?$/) || [])[1] || href;
       if (out.has(id)) continue;
-      const location = (row.match(/<span class="jobLocation[^"]*">\s*([^<]+)/) || [])[1] || "";
+      // Some sites (Wawanesa) nest the location span; take the first span that holds text.
+      const location =
+        (row.match(/<span class="jobLocation">\s*([^<]*[^<\s])/) || row.match(/<span class="jobLocation[^"]*">\s*([^<]*[^<\s])/) || [])[1] || "";
       const date = (row.match(/<span class="jobDate[^"]*">\s*([^<]+)/) || [])[1];
       out.set(id, {
         sourceId: id,
         title: decodeEntities(link[2]),
-        location: decodeEntities(location),
+        location: decodeEntities(location.replace(/\s+/g, " ")),
         url: href.startsWith("http") ? href : `${p.origin}${href}`,
         postedAt: toIso(date?.trim()),
       });

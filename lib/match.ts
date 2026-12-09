@@ -4,6 +4,7 @@ export const GROUP_LABELS: Record<RoleGroup, string> = {
   "ds-ml": "Data Science & ML",
   "quant-risk": "Model Validation & Quant",
   "data-eng": "Data Eng & Analytics",
+  analyst: "Analyst & Research",
   swe: "Software Engineering",
 };
 
@@ -50,6 +51,14 @@ const GROUP_PATTERNS: Record<RoleGroup, RegExp[]> = {
     /\bdata\b.*\bdeveloper/i,
     /decision scien/i,
   ],
+  // Analyst and research roles that use data: research, business, risk, pricing, insights and similar.
+  analyst: [
+    /research (analyst|associate)|\bresearcher\b|analyste de recherche/i,
+    /\b(business|risk|pricing|insights?|reporting|product|strategy|credit|fraud|portfolio|investment|market) analyst\b/i,
+    /analyste (d'affaires|d’affaires|de donn[ée]es|des risques|de risque|en (risque|donn[ée]es|intelligence|tarification))/i,
+    /\banalyst,? (data|analytics|research|insights|risk|strategy)\b/i,
+    /\beconomist\b|[ée]conomiste/i,
+  ],
   swe: [
     /software (engineer|developer)/i,
     /\b(full[- ]?stack|back[- ]?end|front[- ]?end)\b/i,
@@ -74,7 +83,7 @@ const EXCLUDE = [
 ];
 
 const SENIOR = /\b(senior|sr\.?|lead|principal|staff|manager|gestionnaire|expert|architect|associate director|avp)\b/i;
-const ENTRY = /\b(junior|jr\.?|entry[- ]level|new grad|graduate|associate|early career)\b|\b(I|1)\s*$/i;
+const ENTRY = /\b(junior|jr\.?|entry[- ]level|new grads?|graduates?|associate|early career)\b|\b(I|1)\s*$/i;
 
 export function classify(title: string): { groups: RoleGroup[]; level: Level } | null {
   if (EXCLUDE.some((re) => re.test(title))) return null;
@@ -90,7 +99,8 @@ const CANADA = [
   /canada/i,
   /\b(ON|ONT|QC|QUE|BC|AB|MB|SK|NS|NB|NL|PE)\b/,
   /ontario|qu[ée]bec|british columbia|alberta|manitoba|saskatchewan|nova scotia|new brunswick/i,
-  /toronto|montr[ée]al|waterloo|ottawa|vancouver|calgary|edmonton|mississauga|halifax|winnipeg|kitchener|markham|oakville|london, on/i,
+  /toronto|montr[ée]al|waterloo|ottawa|vancouver|calgary|edmonton|mississauga|halifax|winnipeg|kitchener|markham|oakville|guelph|vaughan|london, on/i,
+  /\bCAN\b/,
 ];
 
 /** Keep Canadian and unknown locations; drop postings clearly outside Canada. */
