@@ -122,4 +122,6 @@ export const SEARCH_TERMS = [
   "AI",
   "software engineer",
   "developer",
+  "analyst",
+  "research",
 ];
