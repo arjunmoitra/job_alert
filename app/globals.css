@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Dark mode follows the data-theme attribute set before first paint (see app/layout.tsx). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 /*
  * "First light": a cool morning canvas, deep ink, and one warm accent (sunrise amber)
  * reserved for what's new since yesterday. Green means a role fits, red means it asks for too much.
@@ -21,9 +24,35 @@
   --color-fit-soft: #e5f3ee;
   --color-over: #c0392b;
   --color-over-soft: #fbecea;
+  /* Text on ink-filled controls: white by day, near-black at night. */
+  --color-on-ink: #ffffff;
+}
+
+/*
+ * "Before dawn": the same system at night. Deep blue-black canvas, raised panels a step lighter,
+ * ink turns to soft white, and the amber accent warms up slightly so it still reads as new.
+ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-dawn: #0d131a;
+  --color-paper: #141c25;
+  --color-ink: #e7ecf1;
+  --color-slate: #9aa7b4;
+  --color-faint: #66727f;
+  --color-line: #243040;
+  --color-hover: #18222d;
+  --color-sun: #f2b347;
+  --color-sun-ink: #f5c46b;
+  --color-sun-soft: #3a2b12;
+  --color-fit: #4fc79b;
+  --color-fit-soft: #12302a;
+  --color-over: #ff8070;
+  --color-over-soft: #3b1c19;
+  --color-on-ink: #0d131a;
 }
 
 html {
+  color-scheme: light;
   background: var(--color-dawn);
   color: var(--color-ink);
   -webkit-font-smoothing: antialiased;

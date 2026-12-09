@@ -7,6 +7,7 @@ import { GROUP_LABELS } from "@/lib/match";
 import { isRecent, MAX_AGE_DAYS, MAX_YEARS } from "@/lib/rules";
 import type { CompanyRun, Experience, Job, JobStatus, RoleGroup } from "@/lib/types";
 import { age, joinNames, longDate, whenChecked } from "./format";
+import ThemeToggle from "./ThemeToggle";
 
 interface CompanyLite {
   id: string;
@@ -174,13 +175,14 @@ export default function Feed({ jobs, runs, companies, lastRunAt, now, apifyOn }:
           <button
             onClick={runCheck}
             disabled={checking}
-            className="flex items-center gap-2 rounded-xl bg-ink px-4 py-2 text-[14px] font-medium text-white transition-colors hover:bg-ink/90 disabled:opacity-70"
+            className="flex items-center gap-2 rounded-xl bg-ink px-4 py-2 text-[14px] font-medium text-on-ink transition-colors hover:bg-ink/90 disabled:opacity-70"
           >
             <svg viewBox="0 0 20 20" className={`size-4 ${checking ? "animate-spin" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
               <path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6M16.5 3.5v3h-3" />
             </svg>
             {checking ? `Checking ${companies.length} sites…` : "Check now"}
           </button>
+          <ThemeToggle />
           <button onClick={() => logout()} className="rounded-xl px-3 py-2 text-[14px] text-slate transition-colors hover:bg-paper hover:text-ink">
             Sign out
           </button>
@@ -235,12 +237,12 @@ export default function Feed({ jobs, runs, companies, lastRunAt, now, apifyOn }:
                 aria-pressed={on}
                 title={describeRun(run, c.name, now)}
                 className={`flex shrink-0 items-center gap-2.5 rounded-xl py-2 pr-3.5 pl-2 text-left text-[14px] transition-colors ${
-                  on ? "bg-ink text-white" : "bg-paper text-ink ring-1 ring-line hover:ring-faint"
+                  on ? "bg-ink text-on-ink" : "bg-paper text-ink ring-1 ring-line hover:ring-faint"
                 }`}
               >
                 <Monogram name={c.name} color={c.color} />
                 <span className="truncate font-medium">{c.name}</span>
-                <span className={`ml-auto pl-1 tabular-nums ${on ? "text-white/70" : n ? "text-ink" : "text-faint"}`}>{n}</span>
+                <span className={`ml-auto pl-1 tabular-nums ${on ? "text-on-ink/70" : n ? "text-ink" : "text-faint"}`}>{n}</span>
                 {run?.status && run.status !== "ok" && (
                   <span
                     aria-label={run.status === "fallback" ? "Read through Apify" : "Couldn't be checked"}
@@ -322,7 +324,7 @@ export default function Feed({ jobs, runs, companies, lastRunAt, now, apifyOn }:
               onClick={() => setGroups((x) => toggle(x, g))}
               aria-pressed={on}
               className={`rounded-full px-3 py-1 text-[13px] transition-colors ${
-                on ? "bg-ink text-white" : "text-slate ring-1 ring-line hover:text-ink hover:ring-faint"
+                on ? "bg-ink text-on-ink" : "text-slate ring-1 ring-line hover:text-ink hover:ring-faint"
               }`}
             >
               {GROUP_LABELS[g]}
@@ -487,7 +489,7 @@ function JobRow({
           href={job.url}
           target="_blank"
           rel="noopener"
-          className="ml-auto rounded-xl px-3.5 py-2 text-[14px] font-medium whitespace-nowrap text-ink ring-1 ring-line transition-colors hover:bg-ink hover:text-white hover:ring-ink sm:ml-2"
+          className="ml-auto rounded-xl px-3.5 py-2 text-[14px] font-medium whitespace-nowrap text-ink ring-1 ring-line transition-colors hover:bg-ink hover:text-on-ink hover:ring-ink sm:ml-2"
         >
           Apply on site
         </a>
@@ -529,7 +531,7 @@ function Monogram({ name, color, small }: { name: string; color: string; small?:
   return (
     <span
       aria-hidden
-      className={`grid shrink-0 place-items-center font-semibold text-white ${small ? "size-4 rounded-[5px] text-[10px]" : "size-6 rounded-lg text-[12px]"}`}
+      className={`grid shrink-0 place-items-center font-semibold text-white dark:ring-1 dark:ring-white/15 ${small ? "size-4 rounded-[5px] text-[10px]" : "size-6 rounded-lg text-[12px]"}`}
       style={{ background: color }}
     >
       {name.charAt(0)}
@@ -540,8 +542,8 @@ function Monogram({ name, color, small }: { name: string; color: string; small?:
 function Mark() {
   return (
     <svg viewBox="0 0 32 32" className="size-7" aria-hidden>
-      <rect width="32" height="32" rx="9" fill="#15202b" />
-      <path d="M10 9h5.5a7 7 0 0 1 0 14H10z" fill="none" stroke="#fff" strokeWidth="2.8" />
+      <rect width="32" height="32" rx="9" className="fill-ink" />
+      <path d="M10 9h5.5a7 7 0 0 1 0 14H10z" fill="none" className="stroke-paper" strokeWidth="2.8" />
       <circle cx="23" cy="10" r="2.8" fill="#f0a92e" />
     </svg>
   );
@@ -573,7 +575,7 @@ function Empty({ title, body, action }: { title: string; body: string; action?: 
       <p className="text-[20px] font-semibold">{title}</p>
       <p className="mx-auto mt-1.5 max-w-md text-slate">{body}</p>
       {action && (
-        <button onClick={action.onClick} className="mt-6 rounded-xl bg-ink px-4 py-2 text-[14px] font-medium text-white hover:bg-ink/90">
+        <button onClick={action.onClick} className="mt-6 rounded-xl bg-ink px-4 py-2 text-[14px] font-medium text-on-ink hover:bg-ink/90">
           {action.label}
         </button>
       )}
