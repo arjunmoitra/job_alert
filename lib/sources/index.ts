@@ -1,9 +1,9 @@
 import type { CompanyConfig } from "../companies";
 import type { RawJob } from "../types";
 import { fetchAshby } from "./ashby";
-import { fetchBnpGroup } from "./bnpgroup";
 import { fetchOracle } from "./oracle";
 import { fetchPhenom } from "./phenom";
+import { fetchRss } from "./rss";
 import { fetchSuccessFactors } from "./successfactors";
 import { fetchWorkday } from "./workday";
 
@@ -20,8 +20,8 @@ export async function fetchDirect(c: CompanyConfig): Promise<RawJob[]> {
       return fetchOracle(c.params);
     case "workday":
       return fetchWorkday(c.params);
-    case "bnpgroup":
-      return fetchBnpGroup(c.params);
+    case "rss":
+      return fetchRss(c.params);
     case "apify":
       throw new Error("No direct feed for this company");
   }
